@@ -13,7 +13,7 @@ Robot code for a drivable pneumatic t-shirt cannon. It's built on WPILib's 2026 
 | Firing valve | Solenoid on CTRE PCM | Channel 1 | Opens while the fire button is held |
 | Driver controller | Xbox controller | USB port 0 | |
 
-If any of your CAN IDs or the solenoid channel are different, update them in `src/main/java/frc/robot/subsystems/ExampleSubsystem.java`.
+If any of your CAN IDs or the solenoid channel are different, update them in `src/main/java/frc/robot/Constants.java`.
 
 The follower and inversion settings are saved to each SPARK MAX's flash memory (`PersistMode.kPersistParameters`) when the robot code starts up.
 
@@ -68,34 +68,45 @@ tshirt-cannon/
         ├── Main.java             # Entry point. Don't edit.
         ├── Robot.java            # TimedRobot; runs the CommandScheduler
         ├── RobotContainer.java   # Subsystems, controller, and button bindings
-        ├── Constants.java        # Controller port
+        ├── Constants.java        # Controller port, CAN IDs, solenoid channel, log rate
         ├── commands/
-        │   ├── Autos.java        # Placeholder autonomous
-        │   └── ExampleCommand.java
-        └── subsystems/
-            └── ExampleSubsystem.java   # Drivetrain and cannon logic
+        │   └── Autos.java        # Do-nothing autonomous
+        ├── subsystems/
+        │   ├── Drivetrain.java   # Four brushed SPARK MAX motors, arcade drive
+        │   └── Cannon.java       # Firing valve and compressor status
+        └── telemetry/            # Logging framework from FRC-5462-Robot-Telemetry
 ```
 
 ## How it works
 
-All of the robot's behavior lives in `ExampleSubsystem.periodic()`, which runs every 20 ms:
+- **Drivetrain** runs `arcadeDriveCommand` as its default command. Every 20 ms it sends the left stick Y and right stick X to `arcadeDrive` on the two leader motors. The rear motors follow their leaders.
+- **Cannon** runs `fireCommand` while A is held. The command opens the valve when it starts and closes it when it ends (A released, or the robot disabled).
+- **Autonomous** does nothing.
 
-1. Sends the left stick Y and right stick X to `arcadeDrive` on the two leader motors. The rear motors follow their leaders.
-2. Sets the solenoid open or closed to match the A button.
+## Telemetry
 
-The rest of the template is still unchanged boilerplate:
+The `telemetry` package comes from [Carterprograms/FRC-5462-Robot-Telemetry](https://github.com/Carterprograms/FRC-5462-Robot-Telemetry) (branch `12/12/2026-V1`). Two fixes were made in this copy: the rate limit allows for loop timing jitter, and the robot mode is reported correctly while disabled.
 
-- **Autonomous** runs `Autos.exampleAuto`, which does nothing.
-- The **B button** is bound to `exampleMethodCommand()`, which is an empty `runOnce`.
-- The `Trigger` on `exampleCondition()` never fires because it always returns `false`.
+Logs are WPILib DataLog (`.wpilog`) files. They go to a USB stick on the roboRIO if one is plugged in, otherwise to `/home/lvuser/logs`. Open them in AdvantageScope.
+
+| Path | What it is |
+|---|---|
+| `/Robot/BatteryVoltage`, `/Robot/BrownedOut` | Battery health. Look here first if the robot cuts out. |
+| `/Robot/Enabled`, `/Robot/Mode` | Robot state |
+| `/Drivetrain/<Motor>/AppliedOutput`, `OutputCurrent`, `BusVoltage` | Each SPARK MAX (LeftFront, LeftRear, RightFront, RightRear) |
+| `/Cannon/FireValve/Open`, `ShotCount` | Valve state and shots since boot |
+| `/Cannon/Compressor/Running`, `PressureSwitchFull`, `Current` | Compressor status from the PCM |
+| `/Events/Cannon` | One `FIRE` and one `CLOSE` entry per shot, with how long the valve was open |
+
+Joystick inputs and Driver Station state are also logged (`DriverStation.startDataLog`).
+
+To log something new, have the subsystem implement `TelemetrySubsystem` and register it in `RobotContainer.registerTelemetry`.
 
 ## Known issues and TODO
 
-- **Rename the subsystem.** `ExampleSubsystem` contains both the drivetrain and the cannon. Splitting it into a `Drivetrain` subsystem and a `Cannon` subsystem would make the code easier to follow.
-- **Two controller objects use port 0.** `RobotContainer` creates a `CommandXboxController` on port 0, and the subsystem creates its own `XboxController` on port 0. This works, but it's cleaner to pass one controller in, or to drive with a default command and bind firing to `m_driverController.a()`.
-- **Move the hardware IDs into `Constants`.** CAN IDs 37/5/53/11 and solenoid channel 1 are hardcoded in the subsystem.
-- **Consider a timed shot.** Right now the valve stays open as long as A is held. A command that pulses the solenoid for a fixed time would make each shot more consistent and save air.
-- **Clean up the unused template code**, including the empty autonomous and the B button binding.
+- **Consider a timed shot.** The valve stays open as long as A is held. A command that pulses the solenoid for a fixed time would make each shot more consistent and save air. The `CLOSE` events in the log show how long drivers actually hold A, which helps pick the pulse length.
+- **Not tested on hardware yet.** This branch has only been compile-checked. Before using it at an event, deploy it with the tank empty and check that the drive directions, the A button, and the logs all look right.
+- **Shared library.** The telemetry package is copied into this repo for now. If more robots use it, move it to a shared library so fixes only have to be made once.
 
 ## License
 
