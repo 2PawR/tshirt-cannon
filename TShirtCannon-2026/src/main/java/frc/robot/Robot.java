@@ -4,9 +4,15 @@
 
 package frc.robot;
 
+import edu.wpi.first.wpilibj.DataLogManager;
+import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj.RobotController;
 import edu.wpi.first.wpilibj.TimedRobot;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import frc.robot.Constants.TelemetryConstants;
+import frc.robot.telemetry.TelemetryConfig;
+import frc.robot.telemetry.TelemetryManager;
 
 /**
  * The methods in this class are called automatically corresponding to each mode, as described in
@@ -17,67 +23,77 @@ public class Robot extends TimedRobot {
   private Command m_autonomousCommand;
 
   private final RobotContainer m_robotContainer;
+  private final TelemetryManager m_telemetry;
 
-  /**
-   * This function is run when the robot is first started up and should be used for any
-   * initialization code.
-   */
+  /** Runs once when the robot code starts. */
   public Robot() {
-    // Instantiate our RobotContainer.  This will perform all our button bindings, and put our
-    // autonomous chooser on the dashboard.
+    // Start logging first so everything after this is captured. Logs go to a USB stick on the
+    // roboRIO if one is plugged in, otherwise to /home/lvuser/logs.
+    DataLogManager.start();
+    // Also record joystick inputs and Driver Station state (enabled, mode, match info).
+    DriverStation.startDataLog(DataLogManager.getLog());
+
     m_robotContainer = new RobotContainer();
+
+    TelemetryConfig telemetryConfig = new TelemetryConfig();
+    telemetryConfig.setFrequency(TelemetryConstants.kFrequencyHz);
+    m_telemetry = new TelemetryManager(telemetryConfig);
+    m_robotContainer.registerTelemetry(m_telemetry);
   }
 
-  /**
-   * This function is called every 20 ms, no matter the mode. Use this for items like diagnostics
-   * that you want ran during disabled, autonomous, teleoperated and test.
-   *
-   * <p>This runs after the mode specific periodic functions, but before LiveWindow and
-   * SmartDashboard integrated updating.
-   */
+  /** Runs every 20 ms in every mode, after the mode-specific periodic method. */
   @Override
   public void robotPeriodic() {
-    // Runs the Scheduler.  This is responsible for polling buttons, adding newly-scheduled
-    // commands, running already-scheduled commands, removing finished or interrupted commands,
-    // and running subsystem periodic() methods.  This must be called from the robot's periodic
-    // block in order for anything in the Command-based framework to work.
+    // Runs the scheduler: polls buttons, runs commands, and calls subsystem periodic() methods.
     CommandScheduler.getInstance().run();
+
+    m_telemetry.logDouble("/Robot/BatteryVoltage", RobotController.getBatteryVoltage());
+    m_telemetry.logBoolean("/Robot/Enabled", DriverStation.isEnabled());
+    m_telemetry.logBoolean("/Robot/BrownedOut", RobotController.isBrownedOut());
+    m_telemetry.logString("/Robot/Mode", currentMode());
+
+    m_telemetry.publishAll();
   }
 
-  /** This function is called once each time the robot enters Disabled mode. */
+  // Check disabled first: isTeleop() is also true while the robot is disabled.
+  private static String currentMode() {
+    if (DriverStation.isDisabled()) {
+      return "Disabled";
+    }
+    if (DriverStation.isAutonomous()) {
+      return "Autonomous";
+    }
+    if (DriverStation.isTest()) {
+      return "Test";
+    }
+    return "TeleOp";
+  }
+
   @Override
   public void disabledInit() {}
 
   @Override
   public void disabledPeriodic() {}
 
-  /** This autonomous runs the autonomous command selected by your {@link RobotContainer} class. */
   @Override
   public void autonomousInit() {
     m_autonomousCommand = m_robotContainer.getAutonomousCommand();
 
-    // schedule the autonomous command (example)
     if (m_autonomousCommand != null) {
       CommandScheduler.getInstance().schedule(m_autonomousCommand);
     }
   }
 
-  /** This function is called periodically during autonomous. */
   @Override
   public void autonomousPeriodic() {}
 
   @Override
   public void teleopInit() {
-    // This makes sure that the autonomous stops running when
-    // teleop starts running. If you want the autonomous to
-    // continue until interrupted by another command, remove
-    // this line or comment it out.
     if (m_autonomousCommand != null) {
       m_autonomousCommand.cancel();
     }
   }
 
-  /** This function is called periodically during operator control. */
   @Override
   public void teleopPeriodic() {}
 
@@ -87,15 +103,12 @@ public class Robot extends TimedRobot {
     CommandScheduler.getInstance().cancelAll();
   }
 
-  /** This function is called periodically during test mode. */
   @Override
   public void testPeriodic() {}
 
-  /** This function is called once when the robot is first started up. */
   @Override
   public void simulationInit() {}
 
-  /** This function is called periodically whilst in simulation. */
   @Override
   public void simulationPeriodic() {}
 }
