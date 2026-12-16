@@ -25,7 +25,10 @@ public class ExampleSubsystem extends SubsystemBase {
     SparkMax m_rightRear = new SparkMax(11, MotorType.kBrushed);
     SparkMax m_leftRear = new SparkMax(5, MotorType.kBrushed);
 
-    Solenoid m_solenoid = new Solenoid(PneumaticsModuleType.CTREPCM, 1);
+
+    Solenoid m_solenoid1 = new Solenoid(PneumaticsModuleType.CTREPCM, 0);
+    Solenoid m_solenoid2 = new Solenoid(PneumaticsModuleType.CTREPCM, 1);
+    Solenoid m_solenoid3 = new Solenoid(PneumaticsModuleType.CTREPCM, 2);
 
     
     DifferentialDrive m_robotDrive = new DifferentialDrive(m_leftFront, m_rightFront);
@@ -80,7 +83,9 @@ public class ExampleSubsystem extends SubsystemBase {
   public void periodic() {
     // This method will be called once per scheduler run
     m_robotDrive.arcadeDrive(-m_controller.getLeftY(), -m_controller.getRightX());
-    m_solenoid.set(m_controller.getRawButton(1));
+    m_solenoid1.set(m_controller.getRawButton(2));
+    m_solenoid2.set(m_controller.getRawButton(4));
+    m_solenoid3.set(m_controller.getRawButton(3));
   }
 
   @Override
