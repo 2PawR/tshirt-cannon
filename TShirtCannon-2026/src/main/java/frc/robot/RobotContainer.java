@@ -31,8 +31,10 @@ public class RobotContainer {
         m_drivetrain.arcadeDriveCommand(
             () -> -m_driverController.getLeftY(), () -> -m_driverController.getRightX()));
 
-    // Fire: the valve stays open while A is held.
-    m_driverController.a().whileTrue(m_cannon.fireCommand());
+    // Fire: each barrel's valve stays open while its button is held.
+    m_driverController.b().whileTrue(m_cannon.fireCommand(1)); // PCM channel 0
+    m_driverController.y().whileTrue(m_cannon.fireCommand(2)); // PCM channel 1
+    m_driverController.x().whileTrue(m_cannon.fireCommand(3)); // PCM channel 2
   }
 
   /** Registers every subsystem that publishes telemetry. */

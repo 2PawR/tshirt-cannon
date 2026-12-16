@@ -26,8 +26,8 @@ public final class Constants {
   }
 
   public static final class CannonConstants {
-    // Firing valve on the CTRE PCM
-    public static final int kFireSolenoidChannel = 1;
+    // Firing valves on the CTRE PCM, one per barrel. Index 0 is barrel 1.
+    public static final int[] kBarrelSolenoidChannels = {0, 1, 2};
   }
 
   public static final class TelemetryConstants {

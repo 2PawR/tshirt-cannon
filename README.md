@@ -10,7 +10,9 @@ Robot code for a drivable pneumatic t-shirt cannon. It's built on WPILib's 2026 
 | Left rear drive motor | REV SPARK MAX (brushed) | CAN 5 | Follows CAN 37 |
 | Right front drive motor | REV SPARK MAX (brushed) | CAN 53 | Right side leader |
 | Right rear drive motor | REV SPARK MAX (brushed) | CAN 11 | Follows CAN 53 |
-| Firing valve | Solenoid on CTRE PCM | Channel 1 | Opens while the fire button is held |
+| Barrel 1 firing valve | Solenoid on CTRE PCM | Channel 0 | Opens while B is held |
+| Barrel 2 firing valve | Solenoid on CTRE PCM | Channel 1 | Opens while Y is held |
+| Barrel 3 firing valve | Solenoid on CTRE PCM | Channel 2 | Opens while X is held |
 | Driver controller | Xbox controller | USB port 0 | |
 
 If any of your CAN IDs or the solenoid channel are different, update them in `src/main/java/frc/robot/Constants.java`.
@@ -23,7 +25,11 @@ The follower and inversion settings are saved to each SPARK MAX's flash memory (
 |---|---|
 | Left stick, up/down | Drive forward / backward |
 | Right stick, left/right | Turn |
-| **A button** (button 1) | **Fire.** The solenoid stays open for as long as A is held. |
+| **B button** (button 2) | **Fire barrel 1.** The valve stays open while B is held. |
+| **Y button** (button 4) | **Fire barrel 2.** The valve stays open while Y is held. |
+| **X button** (button 3) | **Fire barrel 3.** The valve stays open while X is held. |
+
+More than one barrel can fire at the same time.
 
 Driving uses WPILib's `DifferentialDrive.arcadeDrive`, which squares the joystick inputs by default. That makes small stick movements gentler.
 
@@ -80,7 +86,7 @@ tshirt-cannon/
 ## How it works
 
 - **Drivetrain** runs `arcadeDriveCommand` as its default command. Every 20 ms it sends the left stick Y and right stick X to `arcadeDrive` on the two leader motors. The rear motors follow their leaders.
-- **Cannon** runs `fireCommand` while A is held. The command opens the valve when it starts and closes it when it ends (A released, or the robot disabled).
+- **Cannon** has one `fireCommand(barrel)` per barrel, bound to B, Y and X. Each command opens its valve when it starts and closes it when it ends (button released, or the robot disabled). The fire commands don't require the Cannon subsystem, so barrels can fire together.
 - **Autonomous** does nothing.
 
 ## Telemetry
@@ -94,9 +100,9 @@ Logs are WPILib DataLog (`.wpilog`) files. They go to a USB stick on the roboRIO
 | `/Robot/BatteryVoltage`, `/Robot/BrownedOut` | Battery health. Look here first if the robot cuts out. |
 | `/Robot/Enabled`, `/Robot/Mode` | Robot state |
 | `/Drivetrain/<Motor>/AppliedOutput`, `OutputCurrent`, `BusVoltage` | Each SPARK MAX (LeftFront, LeftRear, RightFront, RightRear) |
-| `/Cannon/FireValve/Open`, `ShotCount` | Valve state and shots since boot |
+| `/Cannon/Barrel<N>/ValveOpen`, `ShotCount` | Valve state and shots since boot for barrels 1–3 |
 | `/Cannon/Compressor/Running`, `PressureSwitchFull`, `Current` | Compressor status from the PCM |
-| `/Events/Cannon` | One `FIRE` and one `CLOSE` entry per shot, with how long the valve was open |
+| `/Events/Cannon` | One `FIRE` and one `CLOSE` entry per shot, with the barrel and how long the valve was open |
 
 Joystick inputs and Driver Station state are also logged (`DriverStation.startDataLog`).
 
@@ -104,8 +110,8 @@ To log something new, have the subsystem implement `TelemetrySubsystem` and regi
 
 ## Known issues and TODO
 
-- **Consider a timed shot.** The valve stays open as long as A is held. A command that pulses the solenoid for a fixed time would make each shot more consistent and save air. The `CLOSE` events in the log show how long drivers actually hold A, which helps pick the pulse length.
-- **Not tested on hardware yet.** This branch has only been compile-checked. Before using it at an event, deploy it with the tank empty and check that the drive directions, the A button, and the logs all look right.
+- **Consider a timed shot.** Each valve stays open as long as its button is held. A command that pulses the solenoid for a fixed time would make each shot more consistent and save air. The `CLOSE` events in the log show how long drivers actually hold the buttons, which helps pick the pulse length.
+- **Not tested on hardware yet.** This branch has only been compile-checked. Before using it at an event, deploy it with the tank empty and check that the drive directions, that B/Y/X fire the right barrels, and the logs all look right.
 - **Shared library.** The telemetry package is copied into this repo for now. If more robots use it, move it to a shared library so fixes only have to be made once.
 
 ## License
